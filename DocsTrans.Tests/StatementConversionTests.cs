@@ -351,4 +351,19 @@ public class StatementConversionTests : IDisposable
             }
         }
     }
+
+    [Theory]
+    [InlineData("v1.0.2", 1, 0, 1, true)]
+    [InlineData("v1.1.0", 1, 0, 1, true)]
+    [InlineData("2.0.0", 1, 0, 1, true)]
+    [InlineData("v1.0.1", 1, 0, 1, false)]
+    [InlineData("v1.0.0", 1, 0, 1, false)]
+    [InlineData("invalid", 1, 0, 1, false)]
+    [InlineData(null, 1, 0, 1, false)]
+    public void AppUpdateService_IsNewerVersion_ComparesSemVerCorrectly(
+        string? tag, int major, int minor, int build, bool expected)
+    {
+        var current = new Version(major, minor, build);
+        Assert.Equal(expected, AppUpdateService.IsNewerVersion(tag, current));
+    }
 }

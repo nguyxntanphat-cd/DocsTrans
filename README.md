@@ -17,11 +17,12 @@
   3. Hỗ trợ **xuất cả 2 mẫu cùng lúc**.
 - **Đặt tên file thông minh & sửa trực tiếp**: Tự động đặt tên theo `Tên khách hàng - Địa chỉ - dd-MM-yyyy` và cho phép chỉnh sửa tên file ngay trước khi chuyển đổi.
 - **Lưu cache ngày ký & thông tin công ty**: Tự động lưu ngày ký tên và header công ty vào `%LocalAppData%\DocsTrans\settings.json` cho các lần sử dụng sau.
+- **Tự động cập nhật từ xa (GitHub Releases)**: Khi mở app (hoặc bấm **Kiểm tra cập nhật**), app tự kiểm tra phiên bản mới nhất trên GitHub Releases, tải về và tự khởi động lại.
 - **Kéo thả nhiều file cùng lúc**: Chạy hoàn toàn độc lập, không cần mở sẵn Microsoft Excel.
 
 ## Tải về & Sử dụng (Windows 10/11 64-bit)
 
-1. Vào mục [**Releases**](https://github.com/nguyxntanphat-cd/DocsTrans/releases) và tải file `DocsTrans.exe` của bản mới nhất (`v1.0.0`).
+1. Vào mục [**Releases**](https://github.com/nguyxntanphat-cd/DocsTrans/releases) và tải file `DocsTrans.exe` của bản mới nhất (`v1.0.1`).
 2. Mở trực tiếp `DocsTrans.exe` — **không cần cài đặt .NET hay thư viện bổ sung**.
 3. Kéo thả file `.xlsx` gốc vào ứng dụng, kiểm tra ngày ký / tên file xuất và bấm **Chuyển đổi ngay**.
 

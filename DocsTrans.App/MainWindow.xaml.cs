@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
     private readonly SettingsStore _settingsStore = new();
     private readonly OriginalExcelReader _reader = new();
     private readonly DocumentConverter _converter = new();
+    private readonly AppUpdateService _updateService = new();
     private readonly ObservableCollection<FileItem> _selectedFiles = new();
     private AppSettings _settings;
     private bool _isInitializing = true;
@@ -56,7 +58,109 @@ public partial class MainWindow : Window
         LstFiles.ItemsSource = _selectedFiles;
         _settings = _settingsStore.Load();
         ApplySettingsToUi();
+        TxtVersion.Text = $"v{GetCurrentVersionText()}";
         _isInitializing = false;
+        Loaded += MainWindow_Loaded;
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        await CheckForUpdatesAsync(isManual: false);
+    }
+
+    private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        await CheckForUpdatesAsync(isManual: true);
+    }
+
+    private async Task CheckForUpdatesAsync(bool isManual)
+    {
+        try
+        {
+            if (isManual)
+            {
+                BtnCheckUpdate.IsEnabled = false;
+                SetStatus("Đang kiểm tra bản cập nhật mới trên GitHub...");
+            }
+
+            var currentVersion = GetCurrentVersion();
+            var update = await _updateService.CheckForUpdateAsync(currentVersion);
+
+            if (update is null)
+            {
+                if (isManual)
+                {
+                    SetStatus($"Bạn đang dùng phiên bản mới nhất (v{GetCurrentVersionText()}).");
+                    MessageBox.Show(
+                        $"Bạn đang sử dụng phiên bản mới nhất (v{GetCurrentVersionText()}).",
+                        "Không có bản cập nhật mới",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+                return;
+            }
+
+            var answer = MessageBox.Show(
+                $"Đã có phiên bản mới {update.LatestVersionTag} (hiện tại: v{GetCurrentVersionText()}).\n\nBạn có muốn tải về và cập nhật tự động ngay bây giờ không?",
+                "Có bản cập nhật mới",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (answer != MessageBoxResult.Yes)
+            {
+                if (isManual)
+                {
+                    SetStatus($"Đã bỏ qua bản cập nhật {update.LatestVersionTag}.");
+                }
+                return;
+            }
+
+            var currentExePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(currentExePath) ||
+                !currentExePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(
+                    "Không xác định được đường dẫn file thực thi để tự cập nhật.",
+                    "Không thể cập nhật",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            BtnCheckUpdate.IsEnabled = false;
+            BtnConvert.IsEnabled = false;
+            var progress = new Progress<int>(pct => SetStatus($"Đang tải bản cập nhật {update.LatestVersionTag}... {pct}%"));
+
+            await _updateService.DownloadAndApplyUpdateAsync(update.DownloadUrl, currentExePath, progress);
+            SetStatus("Tải xong! Đang khởi động lại ứng dụng để áp dụng bản mới...");
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            if (isManual)
+            {
+                SetStatus("Không thể kiểm tra cập nhật.");
+                MessageBox.Show(
+                    $"Không thể kiểm tra hoặc tải bản cập nhật:\n{ex.Message}",
+                    "Lỗi cập nhật",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            BtnCheckUpdate.IsEnabled = true;
+            BtnConvert.IsEnabled = true;
+        }
+    }
+
+    private static Version GetCurrentVersion()
+        => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 1);
+
+    private static string GetCurrentVersionText()
+    {
+        var v = GetCurrentVersion();
+        return $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
     }
 
     private void ApplySettingsToUi()
