@@ -1,0 +1,24 @@
+# .NET build outputs
+bin/
+obj/
+Publish/
+publish/
+
+# IDE / Editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Sample / real customer Excel files (keep private data out of git)
+*.xlsx
+*.xls
+~$*.xlsx
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

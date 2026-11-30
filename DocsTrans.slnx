@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="DocsTrans.App/DocsTrans.App.csproj" />
+  <Project Path="DocsTrans.Core/DocsTrans.Core.csproj" />
+  <Project Path="DocsTrans.Tests/DocsTrans.Tests.csproj" />
+</Solution>
