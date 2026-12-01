@@ -12,9 +12,21 @@ public sealed class DocumentConverter
         string sourcePath,
         AppSettings settings,
         string? outputDirectory = null,
-        string? customBaseFileName = null)
+        string? customBaseFileName = null,
+        IReadOnlyDictionary<int, string>? descriptionOverrides = null)
     {
         var statement = _reader.Read(sourcePath);
+
+        if (descriptionOverrides is not null && descriptionOverrides.Count > 0)
+        {
+            foreach (var (index, newDescription) in descriptionOverrides)
+            {
+                if (index >= 0 && index < statement.Transactions.Count)
+                {
+                    statement.Transactions[index].Description = newDescription;
+                }
+            }
+        }
 
         var targetDir = !string.IsNullOrWhiteSpace(outputDirectory)
             ? outputDirectory

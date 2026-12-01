@@ -16,13 +16,15 @@
   2. **Mẫu thân thiện khách hàng**: Bổ sung 4 thẻ tóm tắt KPI đầu trang (*Nợ đầu kỳ*, *Tổng mua hàng sau CK*, *Đã thanh toán / Giảm trừ*, *Còn phải thanh toán*) và phân loại màu theo từng giao dịch (*Mua hàng*, *Thanh toán*, *Đổi / Trả hàng*).
   3. Hỗ trợ **xuất cả 2 mẫu cùng lúc**.
 - **Đặt tên file thông minh & sửa trực tiếp**: Tự động đặt tên theo `Tên khách hàng - Địa chỉ - dd-MM-yyyy` và cho phép chỉnh sửa tên file ngay trước khi chuyển đổi.
+- **Quét & thay thế diễn giải tự động**: Tự động lọc và gộp nhóm các dòng chứa `"Đơn hàng bán cho"` / `"Bán hàng"` để thay thế đồng loạt trước khi xuất file.
+- **Tự động rút gọn tiêu đề phụ & tắt Gridlines**: Loại bỏ `Tài khoản: ..., Loại tiền: ...` khỏi dòng thông tin khách hàng (giữ trọn khoảng thời gian) và mặc định tắt Gridlines khi xem/in.
 - **Lưu cache ngày ký & thông tin công ty**: Tự động lưu ngày ký tên và header công ty vào `%LocalAppData%\DocsTrans\settings.json` cho các lần sử dụng sau.
 - **Tự động cập nhật từ xa (GitHub Releases)**: Khi mở app (hoặc bấm **Kiểm tra cập nhật**), app tự kiểm tra phiên bản mới nhất trên GitHub Releases, tải về và tự khởi động lại.
 - **Kéo thả nhiều file cùng lúc**: Chạy hoàn toàn độc lập, không cần mở sẵn Microsoft Excel.
 
 ## Tải về & Sử dụng (Windows 10/11 64-bit)
 
-1. Vào mục [**Releases**](https://github.com/nguyxntanphat-cd/DocsTrans/releases) và tải file `DocsTrans.exe` của bản mới nhất (`v1.0.1`).
+1. Vào mục [**Releases**](https://github.com/nguyxntanphat-cd/DocsTrans/releases) và tải file `DocsTrans.exe` của bản mới nhất (`v1.0.2`).
 2. Mở trực tiếp `DocsTrans.exe` — **không cần cài đặt .NET hay thư viện bổ sung**.
 3. Kéo thả file `.xlsx` gốc vào ứng dụng, kiểm tra ngày ký / tên file xuất và bấm **Chuyển đổi ngay**.
 

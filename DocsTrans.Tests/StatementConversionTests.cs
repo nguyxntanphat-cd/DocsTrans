@@ -133,6 +133,18 @@ public class StatementConversionTests : IDisposable
 
             Assert.Equal("CÔNG TY TNHH SAVI OPTIC", ws.Cell("A1").GetString());
             Assert.Equal("CHI TIẾT CÔNG NỢ PHẢI THU KHÁCH HÀNG", ws.Cell("A4").GetString());
+            Assert.Equal(
+                "Khách hàng: MK VĨNH THÀNH - TDP 6 - 267 TRẦN QUÝ CÁP - P. NINH HIỆP - KHÁNH HÒA, Tháng 10 năm 2026",
+                ws.Cell("A5").GetString());
+            Assert.False(ws.ShowGridLines);
+
+            // Column widths: B=11.86 and E..I equal at 13.3
+            Assert.Equal(11.86, ws.Column(2).Width, 2);
+            for (int col = 5; col <= 9; col++)
+            {
+                Assert.Equal(13.3, ws.Column(col).Width, 2);
+            }
+
             Assert.Equal("Giá trị đơn hàng", ws.Cell("E8").GetString());
             Assert.Equal("Chiết khấu/ Thanh toán", ws.Cell("F8").GetString());
             Assert.Equal("Thành tiền", ws.Cell("G8").GetString());
@@ -172,12 +184,23 @@ public class StatementConversionTests : IDisposable
             Assert.Equal("SUM(G10:G14)", ws.Cell("G15").FormulaA1);
             Assert.Equal("H14", ws.Cell("H15").FormulaA1);
 
-            // Signature block on rows 16..18
+            // Signature block on rows 16..18 (E:I and B:C, 14pt, heights 23.25 / 16.5 / 16.5)
             Assert.Equal("Ngày 24 tháng 11 năm 2026", ws.Cell("E16").GetString());
             Assert.Equal("Khách hàng", ws.Cell("B17").GetString());
             Assert.Equal("Nhân viên", ws.Cell("E17").GetString());
             Assert.Equal("(Ký, họ tên)", ws.Cell("B18").GetString());
             Assert.Equal("(Ký, họ tên)", ws.Cell("E18").GetString());
+            Assert.Equal(23.25, ws.Row(16).Height, 2);
+            Assert.Equal(16.5, ws.Row(17).Height, 2);
+            Assert.Equal(16.5, ws.Row(18).Height, 2);
+            Assert.Equal(14, ws.Cell("E16").Style.Font.FontSize);
+            Assert.Equal(14, ws.Cell("B17").Style.Font.FontSize);
+            Assert.Equal(14, ws.Cell("E17").Style.Font.FontSize);
+            Assert.Equal(14, ws.Cell("B18").Style.Font.FontSize);
+            Assert.Equal(14, ws.Cell("E18").Style.Font.FontSize);
+            Assert.Contains(ws.MergedRanges, r => r.RangeAddress.ToStringRelative() == "E16:I16");
+            Assert.Contains(ws.MergedRanges, r => r.RangeAddress.ToStringRelative() == "E17:I17");
+            Assert.Contains(ws.MergedRanges, r => r.RangeAddress.ToStringRelative() == "E18:I18");
         }
         finally
         {
@@ -365,5 +388,47 @@ public class StatementConversionTests : IDisposable
     {
         var current = new Version(major, minor, build);
         Assert.Equal(expected, AppUpdateService.IsNewerVersion(tag, current));
+    }
+
+    [Fact]
+    public void GenericSaleDescription_DetectionAndOverride_WorksEndToEnd()
+    {
+        Assert.True(OriginalExcelReader.IsGenericSaleDescription("Đơn hàng bán cho MK 39 - 167 Đ. N4 - BIÊN HÒA"));
+        Assert.True(OriginalExcelReader.IsGenericSaleDescription("Bán hàng MK 39 - 167 Đ. N4 - BIÊN HÒA"));
+        Assert.False(OriginalExcelReader.IsGenericSaleDescription("GỌNG KO HỘP (-70%)"));
+
+        // Verify CleanSubtitle preserves "Từ ngày ... đến ngày ..."
+        Assert.Equal(
+            "Khách hàng: MK 39 - 167 Đ. N4 - BIÊN HÒA, Từ ngày 11/10/2026 đến ngày 30/11/2026",
+            StandardAimExporter.CleanSubtitle(
+                "Khách hàng: MK 39 - 167 Đ. N4 - BIÊN HÒA, Tài khoản: 131, Loại tiền: <<Tổng hợp>>, Từ ngày 11/10/2026 đến ngày 30/11/2026"));
+
+        var tempDir = Path.Combine(Path.GetTempPath(), $"DocsTrans_DescOverride_{Guid.NewGuid():N}");
+        try
+        {
+            var converter = new DocumentConverter();
+            var settings = new AppSettings
+            {
+                SelectedFormat = ExportFormat.StandardAim,
+                SignatureDateText = "Ngày 30 tháng 11 năm 2026"
+            };
+            var overrides = new Dictionary<int, string>
+            {
+                [0] = "TRÒNG 156 HC - THAY THẾ"
+            };
+
+            var result = converter.ConvertFile(_samplePath, settings, tempDir, "OverrideTest", overrides);
+            using var wb = new XLWorkbook(result.OutputFiles[0]);
+            var ws = wb.Worksheets.First();
+
+            Assert.Equal("TRÒNG 156 HC - THAY THẾ", ws.Cell("D10").GetString());
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 }

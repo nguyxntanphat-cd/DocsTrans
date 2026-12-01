@@ -30,7 +30,7 @@ public sealed class FriendlyStatementExporter
     {
         using var wb = new XLWorkbook();
         var ws = wb.Worksheets.Add("ĐỐI CHIẾU CÔNG NỢ");
-        ws.ShowGridLines = true;
+        ws.ShowGridLines = false;
 
         ws.Style.Font.FontName = FontName;
         ws.Style.Font.FontSize = 10;

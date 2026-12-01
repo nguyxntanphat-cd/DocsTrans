@@ -1,33 +1,44 @@
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using DocsTrans.Core.Models;
 
 namespace DocsTrans.Core.Services;
 
-public sealed class StandardAimExporter
+public sealed partial class StandardAimExporter
 {
     private const string FontName = "Times New Roman";
     private const string MoneyFormat = "#,##0;(#,##0);";
     private const string TotalMoneyFormat = "#,##0;(#,##0);0";
+
+    [GeneratedRegex(@",?\s*Tài khoản:\s*.*?(?=,|;|Loại tiền:|Từ ngày|Tháng|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex AccountPartRegex();
+
+    [GeneratedRegex(@",?\s*Loại tiền:\s*.*?(?=,|;|Từ ngày|Tháng|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex CurrencyPartRegex();
+
+    [GeneratedRegex(@"\s*[,;]\s*[,;]+\s*")]
+    private static partial Regex DuplicateCommaRegex();
 
     public void Export(DebtStatement statement, AppSettings settings, string outputPath)
     {
         using var wb = new XLWorkbook();
         var sheetName = SanitizeSheetName(statement.SheetName);
         var ws = wb.Worksheets.Add(sheetName);
+        ws.ShowGridLines = false;
 
         ws.Style.Font.FontName = FontName;
         ws.Style.Font.FontSize = 12;
 
-        // Column widths matching Aim.xlsx
-        ws.Column(1).Width = 13.5;
-        ws.Column(2).Width = 14.0;
-        ws.Column(3).Width = 11.0;
-        ws.Column(4).Width = 32.0;
-        ws.Column(5).Width = 19.5;
-        ws.Column(6).Width = 17.0;
-        ws.Column(7).Width = 19.5;
-        ws.Column(8).Width = 19.5;
-        ws.Column(9).Width = 19.5;
+        // Column widths matching MK 39 reference file (B=11.86, E..I equal at 13.3)
+        ws.Column(1).Width = 13.15;
+        ws.Column(2).Width = 11.86;
+        ws.Column(3).Width = 12.86;
+        ws.Column(4).Width = 32.71;
+        ws.Column(5).Width = 13.3;
+        ws.Column(6).Width = 13.3;
+        ws.Column(7).Width = 13.3;
+        ws.Column(8).Width = 13.3;
+        ws.Column(9).Width = 13.3;
 
         // Rows 1-3: Company Header
         ws.Row(1).Height = 20.25;
@@ -59,11 +70,14 @@ public sealed class StandardAimExporter
         ws.Cell(4, 1).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         ws.Cell(4, 1).Style.Alignment.WrapText = true;
 
-        // Rows 5-6: Subtitle
+        // Rows 5-6: Subtitle (strip "Tài khoản: ..., Loại tiền: ...", ensure enough height so date range never clips)
+        var cleanedSubtitle = CleanSubtitle(statement.Subtitle);
         ws.Row(5).Height = 28.35;
-        ws.Row(6).Height = 28.35;
+        ws.Row(6).Height = cleanedSubtitle.Length > 110 ? 36.0
+            : cleanedSubtitle.Length > 80 ? 26.0
+            : 15.0;
         ws.Range("A5:I6").Merge();
-        ws.Cell(5, 1).Value = statement.Subtitle;
+        ws.Cell(5, 1).Value = cleanedSubtitle;
         ws.Cell(5, 1).Style.Font.FontSize = 16;
         ws.Cell(5, 1).Style.Font.Bold = true;
         ws.Cell(5, 1).Style.Font.Italic = true;
@@ -226,44 +240,44 @@ public sealed class StandardAimExporter
             ws.Cell(totalRow, col).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
         }
 
-        // Signature section
+        // Signature section (matching MK 39 rows 19-21: E:I and B:C, 14pt, ht 23.25 / 16.5 / 16.5)
         int sigDateRow = totalRow + 1;
         int sigTitleRow = totalRow + 2;
         int sigNoteRow = totalRow + 3;
 
         ws.Row(sigDateRow).Height = 23.25;
-        ws.Range(sigDateRow, 5, sigDateRow, 7).Merge();
+        ws.Range(sigDateRow, 5, sigDateRow, 9).Merge();
         ws.Cell(sigDateRow, 5).Value = settings.SignatureDateText;
-        ws.Cell(sigDateRow, 5).Style.Font.FontSize = 16;
+        ws.Cell(sigDateRow, 5).Style.Font.FontSize = 14;
         ws.Cell(sigDateRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(sigDateRow, 5).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
-        ws.Row(sigTitleRow).Height = 22.5;
+        ws.Row(sigTitleRow).Height = 16.5;
         ws.Range(sigTitleRow, 2, sigTitleRow, 3).Merge();
         ws.Cell(sigTitleRow, 2).Value = "Khách hàng";
-        ws.Cell(sigTitleRow, 2).Style.Font.FontSize = 18;
+        ws.Cell(sigTitleRow, 2).Style.Font.FontSize = 14;
         ws.Cell(sigTitleRow, 2).Style.Font.Bold = true;
         ws.Cell(sigTitleRow, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(sigTitleRow, 2).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
-        ws.Range(sigTitleRow, 5, sigTitleRow, 7).Merge();
+        ws.Range(sigTitleRow, 5, sigTitleRow, 9).Merge();
         ws.Cell(sigTitleRow, 5).Value = "Nhân viên";
-        ws.Cell(sigTitleRow, 5).Style.Font.FontSize = 18;
+        ws.Cell(sigTitleRow, 5).Style.Font.FontSize = 14;
         ws.Cell(sigTitleRow, 5).Style.Font.Bold = true;
         ws.Cell(sigTitleRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(sigTitleRow, 5).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
-        ws.Row(sigNoteRow).Height = 24.0;
+        ws.Row(sigNoteRow).Height = 16.5;
         ws.Range(sigNoteRow, 2, sigNoteRow, 3).Merge();
         ws.Cell(sigNoteRow, 2).Value = "(Ký, họ tên)";
-        ws.Cell(sigNoteRow, 2).Style.Font.FontSize = 16;
+        ws.Cell(sigNoteRow, 2).Style.Font.FontSize = 14;
         ws.Cell(sigNoteRow, 2).Style.Font.Italic = true;
         ws.Cell(sigNoteRow, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(sigNoteRow, 2).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
-        ws.Range(sigNoteRow, 5, sigNoteRow, 7).Merge();
+        ws.Range(sigNoteRow, 5, sigNoteRow, 9).Merge();
         ws.Cell(sigNoteRow, 5).Value = "(Ký, họ tên)";
-        ws.Cell(sigNoteRow, 5).Style.Font.FontSize = 18;
+        ws.Cell(sigNoteRow, 5).Style.Font.FontSize = 14;
         ws.Cell(sigNoteRow, 5).Style.Font.Italic = true;
         ws.Cell(sigNoteRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(sigNoteRow, 5).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
@@ -280,6 +294,19 @@ public sealed class StandardAimExporter
         ws.PageSetup.Margins.Footer = 0.5;
 
         wb.SaveAs(outputPath);
+    }
+
+    public static string CleanSubtitle(string? subtitle)
+    {
+        if (string.IsNullOrWhiteSpace(subtitle))
+        {
+            return string.Empty;
+        }
+
+        var cleaned = AccountPartRegex().Replace(subtitle, string.Empty);
+        cleaned = CurrencyPartRegex().Replace(cleaned, string.Empty);
+        cleaned = DuplicateCommaRegex().Replace(cleaned, ", ");
+        return cleaned.Trim().Trim(',').Trim();
     }
 
     public static bool IsPaymentCollectionRow(string? docNumber)

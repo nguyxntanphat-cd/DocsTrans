@@ -9,6 +9,11 @@ public sealed class OriginalExcelReader
 {
     private static readonly CultureInfo ViCulture = new("vi-VN");
 
+    public static bool IsGenericSaleDescription(string? description)
+        => !string.IsNullOrWhiteSpace(description) &&
+           (description.Contains("Đơn hàng bán cho", StringComparison.OrdinalIgnoreCase) ||
+            description.Contains("Bán hàng", StringComparison.OrdinalIgnoreCase));
+
     public string ReadCustomerName(string filePath)
     {
         if (!File.Exists(filePath))
@@ -56,12 +61,21 @@ public sealed class OriginalExcelReader
         var ws = workbook.Worksheets.FirstOrDefault()
             ?? throw new InvalidDataException("File Excel không có sheet dữ liệu nào.");
 
+        var headerRow = FindHeaderRow(ws);
         var title = ws.Cell(1, 1).GetString().Trim();
-        var subtitle = ws.Cell(2, 1).GetString().Trim();
+        var subtitleParts = new List<string>();
+        for (int r = 2; r < headerRow; r++)
+        {
+            var part = ws.Cell(r, 1).GetString().Trim();
+            if (!string.IsNullOrWhiteSpace(part))
+            {
+                subtitleParts.Add(part);
+            }
+        }
+        var subtitle = string.Join(", ", subtitleParts);
 
         var (customerName, periodText) = ParseSubtitle(subtitle);
 
-        var headerRow = FindHeaderRow(ws);
         var lastRow = ws.LastRowUsed()?.RowNumber() ?? headerRow;
 
         var statement = new DebtStatement

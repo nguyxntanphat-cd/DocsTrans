@@ -41,6 +41,52 @@ public sealed class FileItem : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
+public sealed class DescriptionOverrideItem : INotifyPropertyChanged
+{
+    private string _newDescription = string.Empty;
+    private bool _isSelected = true;
+
+    public required string SourcePath { get; init; }
+    public string SourceFileName => Path.GetFileName(SourcePath);
+    public List<int> TransactionIndices { get; init; } = new();
+    public List<string> DocNumbers { get; init; } = new();
+    public string OriginalDescription { get; init; } = string.Empty;
+
+    public string GroupBadge => $"({TransactionIndices.Count} dòng)";
+    public string DocsTooltip => $"{SourceFileName}\nSố CT: {string.Join(", ", DocNumbers)}";
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string NewDescription
+    {
+        get => _newDescription;
+        set
+        {
+            if (_newDescription != value)
+            {
+                _newDescription = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
 public partial class MainWindow : Window
 {
     private readonly SettingsStore _settingsStore = new();
@@ -48,6 +94,7 @@ public partial class MainWindow : Window
     private readonly DocumentConverter _converter = new();
     private readonly AppUpdateService _updateService = new();
     private readonly ObservableCollection<FileItem> _selectedFiles = new();
+    private readonly ObservableCollection<DescriptionOverrideItem> _matchedDescriptions = new();
     private AppSettings _settings;
     private bool _isInitializing = true;
     private string? _lastGeneratedFolder;
@@ -56,6 +103,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         LstFiles.ItemsSource = _selectedFiles;
+        LstMatchedDescriptions.ItemsSource = _matchedDescriptions;
         _settings = _settingsStore.Load();
         ApplySettingsToUi();
         TxtVersion.Text = $"v{GetCurrentVersionText()}";
@@ -224,7 +272,37 @@ public partial class MainWindow : Window
             string customerName = string.Empty;
             try
             {
-                customerName = _reader.ReadCustomerName(path);
+                var statement = _reader.Read(path);
+                customerName = statement.CustomerName;
+
+                var groupedMatches = new Dictionary<string, DescriptionOverrideItem>(StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < statement.Transactions.Count; i++)
+                {
+                    var tx = statement.Transactions[i];
+                    if (OriginalExcelReader.IsGenericSaleDescription(tx.Description))
+                    {
+                        var key = tx.Description.Trim();
+                        if (!groupedMatches.TryGetValue(key, out var group))
+                        {
+                            group = new DescriptionOverrideItem
+                            {
+                                SourcePath = path,
+                                OriginalDescription = tx.Description,
+                                NewDescription = tx.Description,
+                                IsSelected = true
+                            };
+                            groupedMatches[key] = group;
+                            _matchedDescriptions.Add(group);
+                        }
+
+                        group.TransactionIndices.Add(i);
+                        if (!string.IsNullOrWhiteSpace(tx.DocNumber))
+                        {
+                            group.DocNumbers.Add(tx.DocNumber);
+                        }
+                    }
+                }
             }
             catch
             {
@@ -244,9 +322,14 @@ public partial class MainWindow : Window
         }
 
         UpdateFileListVisibility();
+        UpdateDescriptionReplaceCard();
         if (added > 0)
         {
-            SetStatus($"Đã thêm {added} file. Tổng cộng {_selectedFiles.Count} file sẵn sàng chuyển đổi.");
+            int totalMatchedRows = _matchedDescriptions.Sum(g => g.TransactionIndices.Count);
+            var matchedNote = totalMatchedRows > 0
+                ? $" Phát hiện {totalMatchedRows} dòng ({_matchedDescriptions.Count} nhóm) diễn giải cần kiểm tra/thay thế."
+                : string.Empty;
+            SetStatus($"Đã thêm {added} file. Tổng cộng {_selectedFiles.Count} file sẵn sàng chuyển đổi.{matchedNote}");
         }
     }
 
@@ -274,6 +357,17 @@ public partial class MainWindow : Window
         EmptyHint.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private void UpdateDescriptionReplaceCard()
+    {
+        bool hasMatches = _matchedDescriptions.Count > 0;
+        DescriptionReplaceCard.Visibility = hasMatches ? Visibility.Visible : Visibility.Collapsed;
+        if (hasMatches)
+        {
+            int totalRows = _matchedDescriptions.Sum(g => g.TransactionIndices.Count);
+            TxtMatchedCount.Text = $"Phát hiện {totalRows} dòng ({_matchedDescriptions.Count} nhóm trùng) có \"Đơn hàng bán cho\" / \"Bán hàng\"";
+        }
+    }
+
     private void BtnPickFiles_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -292,7 +386,9 @@ public partial class MainWindow : Window
     private void BtnClearFiles_Click(object sender, RoutedEventArgs e)
     {
         _selectedFiles.Clear();
+        _matchedDescriptions.Clear();
         UpdateFileListVisibility();
+        UpdateDescriptionReplaceCard();
         SetStatus("Đã xóa danh sách file.");
     }
 
@@ -301,9 +397,45 @@ public partial class MainWindow : Window
         if (sender is Button btn && btn.Tag is FileItem item)
         {
             _selectedFiles.Remove(item);
+            for (int i = _matchedDescriptions.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(_matchedDescriptions[i].SourcePath, item.SourcePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    _matchedDescriptions.RemoveAt(i);
+                }
+            }
             UpdateFileListVisibility();
+            UpdateDescriptionReplaceCard();
             SetStatus($"Đã xóa \"{item.SourceFileName}\". Còn {_selectedFiles.Count} file.");
         }
+    }
+
+    private void BtnApplyReplace_Click(object sender, RoutedEventArgs e)
+    {
+        var replacement = TxtReplaceText.Text;
+        int replacedGroups = 0;
+        int replacedRows = 0;
+
+        foreach (var item in _matchedDescriptions)
+        {
+            if (item.IsSelected)
+            {
+                item.NewDescription = replacement;
+                replacedGroups++;
+                replacedRows += item.TransactionIndices.Count;
+            }
+        }
+
+        SetStatus($"Đã thay thế diễn giải cho {replacedGroups} nhóm ({replacedRows} dòng) thành: \"{replacement}\"");
+    }
+
+    private void BtnResetDescriptions_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var item in _matchedDescriptions)
+        {
+            item.NewDescription = item.OriginalDescription;
+        }
+        SetStatus("Đã khôi phục toàn bộ diễn giải về nội dung gốc.");
     }
 
     private void TxtOutputBaseName_TextChanged(object sender, TextChangedEventArgs e)
@@ -392,9 +524,23 @@ public partial class MainWindow : Window
 
         SaveSettingsFromUi();
 
+        var overridesByFile = _matchedDescriptions
+            .Where(d => d.NewDescription != d.OriginalDescription)
+            .GroupBy(d => d.SourcePath, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyDictionary<int, string>)g
+                    .SelectMany(group => group.TransactionIndices.Select(idx => (idx, group.NewDescription)))
+                    .ToDictionary(x => x.idx, x => x.NewDescription),
+                StringComparer.OrdinalIgnoreCase);
+
         var jobs = _selectedFiles
-            .Select(f => (f.SourcePath, f.OutputBaseName))
+            .Select(f => (
+                f.SourcePath,
+                f.OutputBaseName,
+                Overrides: overridesByFile.TryGetValue(f.SourcePath, out var map) ? map : null))
             .ToList();
+
         var outputFolder = string.IsNullOrWhiteSpace(TxtOutputFolder.Text) ? null : TxtOutputFolder.Text.Trim();
         var snapshot = new AppSettings
         {
@@ -413,7 +559,12 @@ public partial class MainWindow : Window
         try
         {
             var results = await Task.Run(() =>
-                jobs.Select(job => _converter.ConvertFile(job.SourcePath, snapshot, outputFolder, job.OutputBaseName)).ToList());
+                jobs.Select(job => _converter.ConvertFile(
+                    job.SourcePath,
+                    snapshot,
+                    outputFolder,
+                    job.OutputBaseName,
+                    job.Overrides)).ToList());
 
             var allOutputs = results.SelectMany(r => r.OutputFiles).ToList();
             if (allOutputs.Count > 0)
