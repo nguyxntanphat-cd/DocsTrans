@@ -13,10 +13,11 @@ publish/
 *.userosscache
 *.sln.docstates
 
-# Sample / real customer Excel files (keep private data out of git)
+# Sample / real customer Excel files & stray executables
 *.xlsx
 *.xls
 ~$*.xlsx
+*.exe
 
 # OS files
 Thumbs.db
