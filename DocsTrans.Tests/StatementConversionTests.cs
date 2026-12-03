@@ -161,21 +161,12 @@ public class StatementConversionTests : IDisposable
             Assert.Equal("IF(H13 - I13 + G14 > 0, H13 - I13 + G14, 0)", ws.Cell("H14").FormulaA1);
             Assert.Equal("IF(I13 - H13 - G14 > 0, I13 - H13 - G14, 0)", ws.Cell("I14").FormulaA1);
 
-            // Row 13 (DocNumber "PT02873") should have yellow fill + red font on columns D..G
+            // Row 13 (DocNumber "PT02873") should NOT be highlighted yellow
             for (int col = 4; col <= 7; col++)
             {
-                Assert.Equal(XLColor.FromHtml("#FFFF00"), ws.Cell(13, col).Style.Fill.BackgroundColor);
-                Assert.Equal(XLColor.FromHtml("#FF0000"), ws.Cell(13, col).Style.Font.FontColor);
+                Assert.NotEqual(XLColor.FromHtml("#FFFF00"), ws.Cell(13, col).Style.Fill.BackgroundColor);
+                Assert.NotEqual(XLColor.FromHtml("#FF0000"), ws.Cell(13, col).Style.Font.FontColor);
             }
-            // Non-PT/NTTK row (row 10, "BH22144") should not be yellow
-            Assert.NotEqual(XLColor.FromHtml("#FFFF00"), ws.Cell(10, 4).Style.Fill.BackgroundColor);
-
-            // Verify PTxxx and NTTKxxx detection helper directly
-            Assert.True(StandardAimExporter.IsPaymentCollectionRow("PT01113"));
-            Assert.True(StandardAimExporter.IsPaymentCollectionRow("nttk0045"));
-            Assert.True(StandardAimExporter.IsPaymentCollectionRow("NTTK"));
-            Assert.False(StandardAimExporter.IsPaymentCollectionRow("BH22144"));
-            Assert.False(StandardAimExporter.IsPaymentCollectionRow("btl684"));
 
             // Totals on row 15
             Assert.Equal("Cộng", ws.Cell("D15").GetString());
