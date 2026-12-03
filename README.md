@@ -10,6 +10,7 @@
   - Cột **Số dư Nợ**: `=IF(H{r-1} - I{r-1} + G{r} > 0, H{r-1} - I{r-1} + G{r}, 0)`
   - Cột **Số dư Có**: `=IF(I{r-1} - H{r-1} - G{r} > 0, I{r-1} - H{r-1} - G{r}, 0)`
   - Dòng **Cộng**: tự động tính `SUM` và liên kết số dư cuối kỳ.
+- **Tự động tô chữ đỏ dòng thanh toán**: Các dòng có **Số chứng từ** bắt đầu bằng `PT` (`PTxxx`) hoặc `NTTK` được tô chữ đỏ (không tô nền vàng) trên các cột diễn giải & phát sinh (`D:G`).
 - **2 tùy chọn định dạng xuất**:
   1. **Mẫu chuẩn**: Giữ nguyên bố cục bảng công nợ, header thông tin công ty, cột `Thành tiền` và vùng ký tên **Khách hàng** / **Nhân viên**.
   2. **Mẫu thân thiện khách hàng**: Bổ sung 4 thẻ tóm tắt KPI đầu trang (*Nợ đầu kỳ*, *Tổng mua hàng sau CK*, *Đã thanh toán / Giảm trừ*, *Còn phải thanh toán*) và phân loại màu theo từng giao dịch (*Mua hàng*, *Thanh toán*, *Đổi / Trả hàng*).
@@ -23,7 +24,7 @@
 
 ## Tải về & Sử dụng (Windows 10/11 64-bit)
 
-1. Vào mục [**Releases**](https://github.com/nguyxntanphat-cd/DocsTrans/releases) và tải file `DocsTrans.exe` của bản mới nhất (`v1.0.3`).
+1. Vào mục [**Releases**](https://github.com/nguyxntanphat-cd/DocsTrans/releases) và tải file `DocsTrans.exe` của bản mới nhất (`v1.0.4`).
 2. Mở trực tiếp `DocsTrans.exe` — **không cần cài đặt .NET hay thư viện bổ sung**.
 3. Kéo thả file `.xlsx` gốc vào ứng dụng, kiểm tra ngày ký / tên file xuất và bấm **Chuyển đổi ngay**.
 

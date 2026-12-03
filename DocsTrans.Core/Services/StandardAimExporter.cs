@@ -186,6 +186,11 @@ public sealed partial class StandardAimExporter
                 ws.Cell(currentRow, col).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
             }
 
+            if (IsPaymentCollectionRow(tx.DocNumber))
+            {
+                ws.Range(currentRow, 4, currentRow, 7).Style.Font.FontColor = XLColor.FromHtml("#FF0000");
+            }
+
             currentRow++;
         }
 
@@ -300,6 +305,18 @@ public sealed partial class StandardAimExporter
         cleaned = CurrencyPartRegex().Replace(cleaned, string.Empty);
         cleaned = DuplicateCommaRegex().Replace(cleaned, ", ");
         return cleaned.Trim().Trim(',').Trim();
+    }
+
+    public static bool IsPaymentCollectionRow(string? docNumber)
+    {
+        if (string.IsNullOrWhiteSpace(docNumber))
+        {
+            return false;
+        }
+
+        var code = docNumber.Trim();
+        return code.StartsWith("PT", StringComparison.OrdinalIgnoreCase) ||
+               code.StartsWith("NTTK", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static string SanitizeSheetName(string name)

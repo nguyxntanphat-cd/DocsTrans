@@ -21,7 +21,7 @@
         <!-- Header -->
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                <TextBlock x:Name="TxtVersion" Text="v1.0.3" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock x:Name="TxtVersion" Text="v1.0.4" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <Button x:Name="BtnCheckUpdate" Content="Kiểm tra cập nhật" Style="{StaticResource SecondaryButton}"
                         Click="BtnCheckUpdate_Click"/>
             </StackPanel>

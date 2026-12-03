@@ -161,12 +161,18 @@ public class StatementConversionTests : IDisposable
             Assert.Equal("IF(H13 - I13 + G14 > 0, H13 - I13 + G14, 0)", ws.Cell("H14").FormulaA1);
             Assert.Equal("IF(I13 - H13 - G14 > 0, I13 - H13 - G14, 0)", ws.Cell("I14").FormulaA1);
 
-            // Row 13 (DocNumber "PT02873") should NOT be highlighted yellow
+            // Row 13 (DocNumber "PT02873") should have red font WITHOUT yellow fill on columns D..G
             for (int col = 4; col <= 7; col++)
             {
                 Assert.NotEqual(XLColor.FromHtml("#FFFF00"), ws.Cell(13, col).Style.Fill.BackgroundColor);
-                Assert.NotEqual(XLColor.FromHtml("#FF0000"), ws.Cell(13, col).Style.Font.FontColor);
+                Assert.Equal(XLColor.FromHtml("#FF0000"), ws.Cell(13, col).Style.Font.FontColor);
             }
+            // Non-PT/NTTK row (row 10, "BH22144") should not have red font
+            Assert.NotEqual(XLColor.FromHtml("#FF0000"), ws.Cell(10, 4).Style.Font.FontColor);
+
+            Assert.True(StandardAimExporter.IsPaymentCollectionRow("PT01113"));
+            Assert.True(StandardAimExporter.IsPaymentCollectionRow("nttk0045"));
+            Assert.False(StandardAimExporter.IsPaymentCollectionRow("BH22144"));
 
             // Totals on row 15
             Assert.Equal("Cộng", ws.Cell("D15").GetString());
